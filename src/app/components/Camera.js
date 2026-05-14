@@ -50,8 +50,9 @@ export default function Camera() {
 
   const videoConstraints = useMemo(() => ({
     facingMode: "user",
-    width:  { ideal: isPortrait ? 480 : 854 },
-    height: { ideal: isPortrait ? 854 : 480 },
+    aspectRatio: isPortrait ? 9 / 16 : 16 / 9,
+    width:  { ideal: isPortrait ? 720 : 1280 },
+    height: { ideal: isPortrait ? 1280 : 720 },
     frameRate: { ideal: 30, max: 60 },
   }), [isPortrait]);
 
@@ -65,9 +66,9 @@ export default function Camera() {
       return;
     }
 
-    // Target resolusi lebih kecil untuk mengurangi payload ke server
-    const targetW = isPortrait ? 480 : 854;
-    const targetH = isPortrait ? 854 : 480;
+    // Target resolusi diseimbangkan dengan 16:9
+    const targetW = isPortrait ? 720 : 1280;
+    const targetH = isPortrait ? 1280 : 720;
     const vw = video.videoWidth, vh = video.videoHeight;
     const srcAspect = vw / vh, dstAspect = targetW / targetH;
 
