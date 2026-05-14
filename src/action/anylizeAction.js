@@ -8,19 +8,14 @@ export async function analyzeAction(prevState, formData) {
     return { ok: false, html: "<p>Tidak ada foto. Tolong foto terlebih dahulu!</p>", rid };
   }
 
-  const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
-  if (!OPENROUTER_API_KEY) {
-    return { ok: false, html: "<p>API Key belum dikonfigurasi. Tambahkan OPENROUTER_API_KEY di file .env</p>", rid };
+  const DO_API_KEY = process.env.DO_API_KEY;
+  if (!DO_API_KEY) {
+    return { ok: false, html: "<p>API Key belum dikonfigurasi. Tambahkan DO_API_KEY di file .env</p>", rid };
   }
 
-  // Daftar model vision GRATIS di OpenRouter (dicoba urut, skip jika 429/503)
+  // Daftar model vision dari DigitalOcean Serverless Inference
   const MODELS = [
-    "google/gemma-3-27b-it:free",                    // Pilihan utama — Gemma 3 27B vision
-    "google/gemma-4-31b-it:free",                    // Gemma 4 31B — multimodal terbaru
-    "google/gemma-4-26b-a4b-it:free",               // Gemma 4 26B — arsitektur MoE
-    "google/gemma-3-12b-it:free",                    // Gemma 3 12B — lebih ringan
-    "nvidia/nemotron-nano-12b-v2-vl:free",          // NVIDIA 12B — vision-language
-    "google/gemma-3-4b-it:free",                     // Gemma 3 4B — paling ringan/cepat
+    "gemma-4-31B-it"
   ];
   const siteUrl = process.env.SITE_URL ?? "http://localhost:3000";
 
@@ -85,10 +80,8 @@ export async function analyzeAction(prevState, formData) {
   `;
 
   const headers = {
-    "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-    "Content-Type": "application/json",
-    "HTTP-Referer": siteUrl,
-    "X-Title": "CuyFace - Predict Your Face"
+    "Authorization": `Bearer ${DO_API_KEY}`,
+    "Content-Type": "application/json"
   };
 
   let lastError = "Semua model sedang tidak tersedia. Coba lagi nanti.";
@@ -115,15 +108,15 @@ export async function analyzeAction(prevState, formData) {
     };
 
     try {
-      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      const res = await fetch("https://inference.do-ai.run/v1/chat/completions", {
         method: "POST",
         headers,
         body: JSON.stringify(body),
         cache: "no-store"
       });
 
-      // Jika 429 atau 503 → model sedang sibuk, coba model berikutnya
-      if (res.status === 429 || res.status === 503) {
+      // Jika 429/402/503/529 → model sedang sibuk/overloaded, coba model berikutnya
+      if ([429, 402, 503, 529].includes(res.status)) {
         const text = await res.text();
         console.warn(`[analyzeAction] Model ${model} sibuk (${res.status}), coba model berikutnya...`);
         lastError = `Model ${model} sibuk. Mencoba model lain...`;
@@ -134,7 +127,7 @@ export async function analyzeAction(prevState, formData) {
         const errorText = await res.text();
         console.error(`[analyzeAction] API Error ${res.status} (${model}):`, errorText);
         let detail = "";
-        try { detail = JSON.parse(errorText)?.error?.message ?? ""; } catch {}
+        try { detail = JSON.parse(errorText)?.error?.message ?? ""; } catch { }
         lastError = `Error ${res.status}${detail ? `: ${detail}` : ". Coba lagi."}`;
         continue;
       }
@@ -151,6 +144,10 @@ export async function analyzeAction(prevState, formData) {
     }
   }
 
-  // Semua model gagal
-  return { ok: false, html: `<p>${lastError}</p>`, rid };
+  // Semua model gagal setelah dicoba satu per satu
+  return {
+    ok: false,
+    html: `<p>Maaf, semua model AI sedang sibuk atau limit (sistem telah mencoba ${MODELS.length} model berturut-turut).<br/><br/>Error terakhir: ${lastError}<br/><br/>Silakan coba lagi dalam beberapa menit.</p>`,
+    rid
+  };
 }
