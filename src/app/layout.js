@@ -12,8 +12,17 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
+  metadataBase: new URL("https://mars-face.vercel.app"),
   title: "CuyFace - Predict Your Face",
   description: "Analisis wajah dan ramalan berbasis AI. Foto wajahmu, dan AuraReader akan membaca masa depanmu!",
+  openGraph: {
+    title: "CuyFace - Predict Your Face",
+    description: "Analisis wajah dan ramalan berbasis AI. Foto wajahmu, dan AuraReader akan membaca masa depanmu!",
+    url: "https://mars-face.vercel.app",
+    siteName: "CuyFace",
+    locale: "id_ID",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }) {
